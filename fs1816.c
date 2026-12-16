@@ -70,9 +70,55 @@ static const struct reg_sequence fs1816_init_list[] = {
 	{ FS1816_0BH_ACCKEY,		0x0000 },
 };
 
+static void (*fs1816_i2c_err_fptr)(uint32_t i2caddr);
+static void (*fs1816_amp_err_fptr)(int32_t i2caddr, int32_t err);
+
 static int fs1816_reg_read(struct fs1816_dev *fs1816,
 		uint8_t reg, uint16_t *pval);
 static int fs1816_irq_switch(struct fs1816_dev *fs1816, bool enable);
+
+void fs1816_register_i2c_error_callback(void (*cb)(uint32_t))
+{
+	fs1816_i2c_err_fptr = cb;
+}
+EXPORT_SYMBOL_GPL(fs1816_register_i2c_error_callback);
+
+void fs1816_register_amp_error_callback(void (*cb)(int32_t, int32_t))
+{
+	fs1816_amp_err_fptr = cb;
+}
+EXPORT_SYMBOL_GPL(fs1816_register_amp_error_callback);
+
+static void fs1816_post_i2c_err(struct fs1816_dev *fs1816)
+{
+	if (!fs1816_i2c_err_fptr)
+		return;
+
+	/* I2C ERROR */
+	if ((++fs1816->i2c_err_count % 3) == 0)
+		fs1816_i2c_err_fptr(fs1816->i2c->addr);
+}
+
+static void fs1816_post_amp_err(struct fs1816_dev *fs1816, uint16_t intstat)
+{
+	if (!fs1816_amp_err_fptr)
+		return;
+
+	/* Abnormal INT */
+	if (!intstat) {
+		fs1816->amp_err_count[FS1816_ERR_ABNORMAL] += 1;
+		if ((fs1816->amp_err_count[FS1816_ERR_ABNORMAL] % 3) == 0)
+			fs1816_amp_err_fptr(fs1816->i2c->addr, FS1816_ERR_ABNORMAL);
+		return;
+	}
+
+	/* OCP INT */
+	if (intstat & FS1816_58H_INTS13_MASK) { // OC
+		fs1816->amp_err_count[FS1816_ERR_OC] += 1;
+		if ((fs1816->amp_err_count[FS1816_ERR_OC] % 3) == 0)
+			fs1816_amp_err_fptr(fs1816->i2c->addr, FS1816_ERR_OC);
+	}
+}
 
 static int fs1816_i2c_reset(struct fs1816_dev *fs1816)
 {
@@ -158,6 +204,7 @@ static int fs1816_reg_read(struct fs1816_dev *fs1816,
 
 	if (ret) {
 		dev_err(fs1816->dev, "Failed to read %02Xh:%d\n", reg, ret);
+		fs1816_post_i2c_err(fs1816);
 		return -EIO;
 	}
 
@@ -215,6 +262,7 @@ static int fs1816_reg_write(struct fs1816_dev *fs1816,
 
 	if (ret) {
 		dev_err(fs1816->dev, "Failed to write %02Xh:%d\n", reg, ret);
+		fs1816_post_i2c_err(fs1816);
 		return -EIO;
 	}
 
@@ -264,6 +312,7 @@ static int fs1816_reg_update_bits(struct fs1816_dev *fs1816,
 	if (ret) {
 		dev_err(fs1816->dev,
 				"Failed to update %02Xh:%d\n", reg, ret);
+		fs1816_post_i2c_err(fs1816);
 		return -EIO;
 	}
 
@@ -2265,6 +2314,8 @@ static void fs1816_interrupt_work(struct work_struct *work)
 		dev_err(fs1816->dev, "BOV detected\n");
 	if (intstat & FS1816_58H_INTS1_MASK)
 		dev_err(fs1816->dev, "Clock lost detected\n");
+
+	fs1816_post_amp_err(fs1816, intstat);
 
 	if (intstat)
 		ret = fs1816_reg_dump(fs1816, 0xCF);

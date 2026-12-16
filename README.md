@@ -1,6 +1,6 @@
 # FS1816 non-firmware driver
 
-![version](https://img.shields.io/badge/version-v1.1.6-blue)
+![version](https://img.shields.io/badge/version-v1.1.7-blue)
 
 [![kernel-4.19](https://github.com/foursemisource/fs1816non-firmware-drv/actions/workflows/ci-v4.19.yml/badge.svg)](https://github.com/foursemisource/fs1816non-firmware-drv/actions/workflows/ci-v4.19.yml)
 [![kernel-5.15](https://github.com/foursemisource/fs1816non-firmware-drv/actions/workflows/ci-v5.15.yml/badge.svg)](https://github.com/foursemisource/fs1816non-firmware-drv/actions/workflows/ci-v5.15.yml)
