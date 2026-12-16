@@ -19,8 +19,9 @@
 #include <sound/soc.h>
 #include <sound/tlv.h>
 #include <sound/pcm_params.h>
+#include "fs1816-ext.h"
 
-#define FS1816_I2C_VERSION "v1.1.6"
+#define FS1816_I2C_VERSION "v1.1.7"
 #define FS1816_DEVID       (0x34)
 #define FS1816_I2C_RETRY   (5)
 #define FS1816_I2C_MDELAY  (2)
@@ -183,6 +184,8 @@ struct fs1816_dev {
 	uint32_t rx_channel;
 	int irq_id;
 	int rec_count;
+	u32 i2c_err_count;
+	u32 amp_err_count[FS1816_ERR_MAX];
 
 	bool force_init;
 	bool start_up;
